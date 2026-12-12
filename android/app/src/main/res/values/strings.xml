@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Folio Paper Studio</string>
+    <string name="title_activity_main">Folio Paper Studio</string>
+    <string name="package_name">app.folio.paperstudio</string>
+    <string name="custom_url_scheme">app.folio.paperstudio</string>
+</resources>

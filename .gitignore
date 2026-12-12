@@ -1,0 +1,14 @@
+node_modules
+dist
+.env
+.env.local
+.env.*.local
+src/data/mscProject.ts
+src/data/mscReferences.json
+scripts/seal-vault.mjs
+*.apk
+android/app/build
+android/.gradle
+android/local.properties
+android/app/src/main/assets/public
+tsconfig.tsbuildinfo
