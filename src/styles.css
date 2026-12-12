@@ -1311,6 +1311,52 @@ button:disabled {
   line-height: 1.5;
 }
 
+/* NOTES SCRATCHPAD */
+.notes-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-height: 340px;
+}
+
+.notes-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.notes-head strong {
+  font-size: 14px;
+  color: var(--ink-primary);
+}
+
+.notes-head span {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.notes-textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 280px;
+  padding: 12px 13px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--bg-sheet);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink-primary);
+  resize: none;
+}
+
+.notes-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
 /* HISTORY */
 .history-list {
   display: flex;

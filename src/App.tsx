@@ -670,6 +670,8 @@ export function App() {
           error={error}
           selection={selection}
           history={history}
+          notes={activeDoc.notes || ''}
+          onNotesChange={(n) => updateActiveDoc({ notes: n }, false)}
           mobileOpen={mobileRailOpen}
           onCloseMobile={() => setMobileRailOpen(false)}
           onApplyText={handleApplyReplacement}

@@ -113,6 +113,7 @@ export interface PaperDoc {
   content: string;
   updatedAt: number;
   memory?: ProjectMemory;
+  notes?: string;
 }
 
 export type AIProvider = 'gemini' | 'groq' | 'openrouter' | 'custom';

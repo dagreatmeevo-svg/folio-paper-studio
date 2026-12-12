@@ -10,6 +10,7 @@ import {
   RefreshCw,
   RotateCcw,
   Sparkles,
+  StickyNote,
   X,
 } from 'lucide-react';
 import type { AIResult, HistoryItem, SelectionState } from '../types';
@@ -21,6 +22,8 @@ interface ResultPanelProps {
   error: string | null;
   selection: SelectionState | null;
   history: HistoryItem[];
+  notes: string;
+  onNotesChange: (next: string) => void;
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onApplyText: (replacement: string, actionLabel: string) => void;
@@ -35,6 +38,8 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
   error,
   selection,
   history,
+  notes,
+  onNotesChange,
   mobileOpen,
   onCloseMobile,
   onApplyText,
@@ -42,7 +47,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
   onRevertHistory,
   onOpenSettings,
 }) => {
-  const [tab, setTab] = useState<'assistant' | 'history'>('assistant');
+  const [tab, setTab] = useState<'assistant' | 'notes' | 'history'>('assistant');
   const [showDiff, setShowDiff] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -82,7 +87,15 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
               onClick={() => setTab('assistant')}
             >
               <Sparkles size={14} />
-              <span>Editorial Margin</span>
+              <span>AI Margin</span>
+            </button>
+            <button
+              type="button"
+              className={`rail-tab ${tab === 'notes' ? 'active' : ''}`}
+              onClick={() => setTab('notes')}
+            >
+              <StickyNote size={14} />
+              <span>Notes</span>
             </button>
             <button
               type="button"
@@ -108,7 +121,21 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
         </div>
 
         <div className="rail-body">
-          {tab === 'history' ? (
+          {tab === 'notes' ? (
+            <div className="notes-pane">
+              <div className="notes-head">
+                <strong>Paper Scratchpad & Supervisor Notes</strong>
+                <span>Auto-saved locally per paper (supports Arabic & English)</span>
+              </div>
+              <textarea
+                className="notes-textarea"
+                value={notes}
+                onChange={(e) => onNotesChange(e.target.value)}
+                placeholder="Jot down supervisor comments, TODOs, figures to add, Arabic outlines, or revision reminders for this paper..."
+                dir="auto"
+              />
+            </div>
+          ) : tab === 'history' ? (
             history.length === 0 ? (
               <div className="rail-empty">
                 <History size={24} className="empty-icon" />
