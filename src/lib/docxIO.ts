@@ -1,13 +1,12 @@
-import mammoth from 'mammoth';
-import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
+import { download } from './storage';
+import type { Paragraph, TextRun } from 'docx';
 
-export async function importPaperFile(
-  file: File
-): Promise<{ title: string; content: string }> {
+export async function importPaperFile(file: File): Promise<{ title: string; content: string }> {
   const baseTitle = file.name.replace(/\.(docx|txt|md)$/i, '').trim() || 'Untitled Paper';
   const ext = file.name.split('.').pop()?.toLowerCase();
 
   if (ext === 'docx') {
+    const { default: mammoth } = await import('mammoth');
     const arrayBuffer = await file.arrayBuffer();
     const result = await mammoth.extractRawText({ arrayBuffer });
     const cleaned = result.value
@@ -24,17 +23,6 @@ export async function importPaperFile(
   };
 }
 
-function triggerDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 function sanitizeFilename(title: string): string {
   return (title || 'research-paper')
     .replace(/[\\/:*?"<>|]+/g, '-')
@@ -44,6 +32,7 @@ function sanitizeFilename(title: string): string {
 
 export async function exportPaperDocx(title: string, content: string): Promise<void> {
   const blocks = content.split(/\n\s*\n/).filter((b) => b.trim().length > 0);
+  const { Document, HeadingLevel, Packer, Paragraph, TextRun } = await import('docx');
   const paragraphs: Paragraph[] = [];
 
   if (title.trim()) {
@@ -59,7 +48,7 @@ export async function exportPaperDocx(title: string, content: string): Promise<v
             bold: true,
           }),
         ],
-      })
+      }),
     );
   }
 
@@ -70,7 +59,7 @@ export async function exportPaperDocx(title: string, content: string): Promise<v
       (trimmed.length < 70 &&
         !trimmed.endsWith('.') &&
         /^(Abstract|Introduction|Background|Related Work|Methodology|Methods|Materials and Methods|Results|Discussion|Conclusion|Conclusions|References|Acknowledgments|\d+(\.\d+)*\.?\s+[A-Z])/i.test(
-          trimmed
+          trimmed,
         ));
 
     if (isHeading) {
@@ -87,7 +76,7 @@ export async function exportPaperDocx(title: string, content: string): Promise<v
               bold: true,
             }),
           ],
-        })
+        }),
       );
     } else {
       const lines = trimmed.split('\n');
@@ -101,7 +90,7 @@ export async function exportPaperDocx(title: string, content: string): Promise<v
             text: line,
             font: 'Times New Roman',
             size: 24,
-          })
+          }),
         );
       });
 
@@ -109,7 +98,7 @@ export async function exportPaperDocx(title: string, content: string): Promise<v
         new Paragraph({
           spacing: { after: 240, line: 480 },
           children: runs,
-        })
+        }),
       );
     }
   }
@@ -132,12 +121,12 @@ export async function exportPaperDocx(title: string, content: string): Promise<v
   });
 
   const blob = await Packer.toBlob(doc);
-  triggerDownload(blob, `${sanitizeFilename(title)}.docx`);
+  await download(blob, `${sanitizeFilename(title)}.docx`);
 }
 
-export function exportPaperTxt(title: string, content: string): void {
+export async function exportPaperTxt(title: string, content: string): Promise<void> {
   const blob = new Blob([`${title ? title + '\n\n' : ''}${content}`], {
     type: 'text/plain;charset=utf-8',
   });
-  triggerDownload(blob, `${sanitizeFilename(title)}.txt`);
+  await download(blob, `${sanitizeFilename(title)}.txt`);
 }

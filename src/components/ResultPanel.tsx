@@ -16,7 +16,12 @@ import {
 import type { AIResult, HistoryItem, SelectionState } from '../types';
 import { computeWordDiff } from '../lib/diffUtil';
 
+export type PanelTab = 'assistant' | 'notes' | 'history';
 interface ResultPanelProps {
+  planning: React.ReactNode;
+  versions: React.ReactNode;
+  tab: PanelTab;
+  setTab: (tab: PanelTab) => void;
   result: AIResult | null;
   loading: boolean;
   error: string | null;
@@ -33,6 +38,10 @@ interface ResultPanelProps {
 }
 
 export const ResultPanel: React.FC<ResultPanelProps> = ({
+  planning,
+  versions,
+  tab,
+  setTab,
   result,
   loading,
   error,
@@ -47,7 +56,6 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
   onRevertHistory,
   onOpenSettings,
 }) => {
-  const [tab, setTab] = useState<'assistant' | 'notes' | 'history'>('assistant');
   const [showDiff, setShowDiff] = useState(true);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -64,11 +72,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
   return (
     <>
       {mobileOpen && (
-        <div
-          className="mobile-sheet-backdrop"
-          onClick={onCloseMobile}
-          aria-hidden="true"
-        />
+        <div className="mobile-sheet-backdrop" onClick={onCloseMobile} aria-hidden="true" />
       )}
 
       <aside
@@ -87,7 +91,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
               onClick={() => setTab('assistant')}
             >
               <Sparkles size={14} />
-              <span>AI Margin</span>
+              <span>Assistant</span>
             </button>
             <button
               type="button"
@@ -104,9 +108,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
             >
               <History size={14} />
               <span>History</span>
-              {history.length > 0 && (
-                <span className="rail-count">{history.length}</span>
-              )}
+              {history.length > 0 && <span className="rail-count">{history.length}</span>}
             </button>
           </div>
 
@@ -121,10 +123,12 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
         </div>
 
         <div className="rail-body">
+          {tab === 'history' && versions}
           {tab === 'notes' ? (
             <div className="notes-pane">
+              {planning}
               <div className="notes-head">
-                <strong>Paper Scratchpad & Supervisor Notes</strong>
+                <strong>Paper notes</strong>
                 <span>Auto-saved locally per paper (supports Arabic & English)</span>
               </div>
               <textarea
@@ -141,8 +145,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                 <History size={24} className="empty-icon" />
                 <h3>No edits applied yet</h3>
                 <p>
-                  Every synonym swap or sentence rephrase you apply appears here so
-                  you can revert any change in one click.
+                  When you apply a revision, a copy of the previous draft appears here.
                 </p>
               </div>
             ) : (
@@ -183,14 +186,10 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                 <div className="demo-callout">
                   <KeyRound size={15} />
                   <div>
-                    <strong>Demo preview active.</strong> Connect your free Gemini
-                    API key for real academic rewrites & Arabic translation.
+                    <strong>Demo preview active.</strong> Connect your free Gemini API key for real
+                    academic rewrites & Arabic translation.
                   </div>
-                  <button
-                    type="button"
-                    className="demo-callout-btn"
-                    onClick={onOpenSettings}
-                  >
+                  <button type="button" className="demo-callout-btn" onClick={onOpenSettings}>
                     Add Key
                   </button>
                 </div>
@@ -202,11 +201,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                   <div>
                     <strong>Request failed</strong>
                     <p>{error}</p>
-                    <button
-                      type="button"
-                      className="text-action-btn"
-                      onClick={onOpenSettings}
-                    >
+                    <button type="button" className="text-action-btn" onClick={onOpenSettings}>
                       Check API key & model settings
                     </button>
                   </div>
@@ -218,9 +213,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                   <div className="spinner" />
                   <div>
                     <strong>Analyzing excerpt...</strong>
-                    <p>
-                      Checking academic register and surrounding sentence context.
-                    </p>
+                    <p>Checking academic register and surrounding sentence context.</p>
                   </div>
                 </div>
               )}
@@ -230,13 +223,12 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                   <BookOpen size={26} className="empty-icon" />
                   <h3>Select text in your paper</h3>
                   <p>
-                    Highlight or double-click any <strong>word</strong> to browse
-                    context-aware academic synonyms with Arabic meanings.
+                    Highlight or double-click any <strong>word</strong> to browse context-aware
+                    academic synonyms with Arabic meanings.
                   </p>
                   <p>
-                    Select a <strong>sentence</strong> to rephrase, shift tense
-                    (past, present, passive, active), fix grammar, or translate
-                    between English and Arabic.
+                    Select a <strong>sentence</strong> to rephrase, shift tense (past, present,
+                    passive, active), fix grammar, or translate between English and Arabic.
                   </p>
                   <div className="shortcut-grid">
                     <div>
@@ -280,7 +272,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                     </button>
                   </div>
 
-                  <p className="tap-hint">Click any synonym to replace it in your paper:</p>
+                  <p className="tap-hint">Choose a synonym to try in your draft.</p>
 
                   <div className="synonym-list">
                     {result.items.map((item, idx) => (
@@ -294,9 +286,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                       >
                         <div className="synonym-card-top">
                           <span className="synonym-word">{item.word}</span>
-                          <span className={`reg-badge reg-${item.register}`}>
-                            {item.register}
-                          </span>
+                          <span className={`reg-badge reg-${item.register}`}>{item.register}</span>
                         </div>
                         <p className="synonym-nuance">{item.nuance}</p>
                         {item.arabicGloss && (
@@ -316,9 +306,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                   <div className="result-head">
                     <div>
                       <h3>{result.actionLabel}</h3>
-                      <p className="result-subtitle">
-                        Choose a variation to replace your selection
-                      </p>
+                      <p className="result-subtitle">Choose a variation to review</p>
                     </div>
                     <div className="result-head-actions">
                       <button
@@ -342,9 +330,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                   </div>
 
                   {result.options.map((opt, idx) => {
-                    const diffParts = showDiff
-                      ? computeWordDiff(result.original, opt.text)
-                      : null;
+                    const diffParts = showDiff ? computeWordDiff(result.original, opt.text) : null;
                     const copyKey = `opt-${idx}`;
 
                     return (
@@ -357,11 +343,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                             onClick={() => copyText(opt.text, copyKey)}
                             title="Copy option"
                           >
-                            {copiedId === copyKey ? (
-                              <Check size={14} />
-                            ) : (
-                              <Copy size={14} />
-                            )}
+                            {copiedId === copyKey ? <Check size={14} /> : <Copy size={14} />}
                           </button>
                         </div>
 
@@ -378,7 +360,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                                   </ins>
                                 ) : (
                                   <span key={pIdx}>{part.value}</span>
-                                )
+                                ),
                               )
                             : opt.text}
                         </div>
@@ -395,7 +377,7 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                             }
                           >
                             <Check size={14} />
-                            <span>Replace in Paper</span>
+                            <span>Review edit</span>
                           </button>
                         </div>
                       </div>
@@ -462,14 +444,8 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                         className="secondary-btn"
                         onClick={() => copyText(result.translated, 'tr-main')}
                       >
-                        {copiedId === 'tr-main' ? (
-                          <Check size={14} />
-                        ) : (
-                          <Copy size={14} />
-                        )}
-                        <span>
-                          {copiedId === 'tr-main' ? 'Copied' : 'Copy Translation'}
-                        </span>
+                        {copiedId === 'tr-main' ? <Check size={14} /> : <Copy size={14} />}
+                        <span>{copiedId === 'tr-main' ? 'Copied' : 'Copy Translation'}</span>
                       </button>
 
                       {selection && (
@@ -481,15 +457,13 @@ export const ResultPanel: React.FC<ResultPanelProps> = ({
                               result.translated,
                               result.direction === 'ar-to-en'
                                 ? 'Translate Arabic → English'
-                                : 'Replace with Arabic'
+                                : 'Replace with Arabic',
                             )
                           }
                         >
                           <Check size={14} />
                           <span>
-                            {result.direction === 'ar-to-en'
-                              ? 'Insert English'
-                              : 'Replace in Paper'}
+                            {result.direction === 'ar-to-en' ? 'Review English' : 'Review edit'}
                           </span>
                         </button>
                       )}

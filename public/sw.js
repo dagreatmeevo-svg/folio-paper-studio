@@ -1,35 +1,17 @@
-const CACHE_NAME = 'folio-paper-studio-v1';
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/', '/index.html', '/manifest.webmanifest', '/icon.svg'])).catch(() => {})
-  );
-  self.skipWaiting();
+// The production build fills in the asset list and revision.
+const files = /* assets */ [];
+const prefix = 'folio-research-' + self.registration.scope + '-';
+const cacheName = prefix + 'BUILD_REV';
+self.addEventListener('install', event=>{
+ event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting()));
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
+self.addEventListener('activate',event=>{
+ event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==cacheName).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
-
-self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.hostname.includes('googleapis.com')) {
-    return;
-  }
-  event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        if (res.ok && url.origin === self.location.origin) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone)).catch(() => {});
-        }
-        return res;
-      })
-      .catch(() => caches.match(event.request))
-  );
+self.addEventListener('fetch',event=>{
+ const url=new URL(event.request.url);
+ if(event.request.method!=='GET'||!url.href.startsWith(self.registration.scope))return;
+ const path='./'+url.href.slice(self.registration.scope.length);
+ if(!files.includes(path))return;
+ event.respondWith(caches.open(cacheName).then(c=>c.match(event.request,{ignoreVary:true})).then(hit=>hit||fetch(event.request)));
 });

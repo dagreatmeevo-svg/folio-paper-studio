@@ -1,26 +1,10 @@
-export type ActionKind =
-  | 'synonyms'
-  | 'rephrase'
-  | 'tense'
-  | 'grammar'
-  | 'translate'
-  | 'custom';
+export type ActionKind = 'synonyms' | 'rephrase' | 'tense' | 'grammar' | 'translate' | 'custom';
 
-export type RephraseTone =
-  | 'academic'
-  | 'concise'
-  | 'clear'
-  | 'formal'
-  | 'expand';
+export type RephraseTone = 'academic' | 'concise' | 'clear' | 'formal' | 'expand';
 
-export type TenseTarget =
-  | 'past'
-  | 'present'
-  | 'future'
-  | 'passive'
-  | 'active';
+export type TenseTarget = 'past' | 'present' | 'future' | 'passive' | 'active';
 
-export type EditorMode = 'edit' | 'polish';
+export type EditorMode = 'edit' | 'polish' | 'read';
 
 export interface SelectionState {
   start: number;
@@ -92,6 +76,10 @@ export interface HistoryItem {
 }
 
 export interface ReferenceItem {
+  doi?: string;
+  method?: string;
+  finding?: string;
+  gap?: string;
   id: string;
   label: string;
   citation: string;
@@ -108,6 +96,10 @@ export interface ProjectMemory {
 }
 
 export interface PaperDoc {
+  goal?: number;
+  tasks?: { id: string; title: string; due: string; done: boolean }[];
+  projectId?: string;
+  starred?: boolean;
   id: string;
   title: string;
   content: string;

@@ -1,13 +1,22 @@
 import React, { useMemo, useRef } from 'react';
-import { MousePointerClick, PenLine, Sparkles } from 'lucide-react';
-import type { EditorMode, SelectionState } from '../types';
 import {
-  extractContextSentence,
-  hasArabicChars,
-  isSingleWordSelection,
-} from '../lib/diffUtil';
+  Sparkles,
+  MousePointerClick,
+  PenLine,
+  Search,
+  Maximize2,
+  Minimize2,
+  ChevronUp,
+  ChevronDown,
+  X,
+} from 'lucide-react';
+import type { EditorMode, SelectionState } from '../types';
+import { extractContextSentence, hasArabicChars, isSingleWordSelection } from '../lib/diffUtil';
 
 interface PaperEditorProps {
+  words: number;
+  focus: boolean;
+  toggleFocus: () => void;
   title: string;
   onTitleChange: (title: string) => void;
   content: string;
@@ -43,10 +52,7 @@ interface ParsedParagraph {
 const ABBREV_END =
   /(?:^|[\s(])(?:et\s+al|e\.g|i\.e|vs|fig|figs|eq|eqs|tab|sec|dr|prof|mr|mrs|ms|st|no|vol|pp|p|approx|ca|cf|inc|ltd)\.$/i;
 
-function splitAcademicSentences(
-  pText: string,
-  pStart: number
-): { start: number; end: number }[] {
+function splitAcademicSentences(pText: string, pStart: number): { start: number; end: number }[] {
   const ranges: { start: number; end: number }[] = [];
   let cursor = 0;
 
@@ -55,7 +61,13 @@ function splitAcademicSentences(
     if (ch !== '.' && ch !== '!' && ch !== '?') continue;
 
     // Never split decimals like 14.2% or version numbers like 2.1
-    if (ch === '.' && i > 0 && i + 1 < pText.length && /\d/.test(pText[i - 1]) && /\d/.test(pText[i + 1])) {
+    if (
+      ch === '.' &&
+      i > 0 &&
+      i + 1 < pText.length &&
+      /\d/.test(pText[i - 1]) &&
+      /\d/.test(pText[i + 1])
+    ) {
       continue;
     }
 
@@ -119,7 +131,7 @@ function parsePaperStructure(content: string): ParsedParagraph[] {
       (trimmed.length <= 68 &&
         !/[.!?]$/.test(trimmed) &&
         /^(Abstract|Introduction|Background|Related Work|Methodology|Methods|Materials and Methods|Results|Discussion|Conclusion|Conclusions|References|Acknowledgments|\d+(\.\d+)*\.?\s+\S)/i.test(
-          trimmed
+          trimmed,
         ));
 
     const sentences: ParsedSentence[] = [];
@@ -130,7 +142,7 @@ function parsePaperStructure(content: string): ParsedParagraph[] {
     for (const r of sentRanges) {
       const sTrimmed = content.slice(r.start, r.end);
       const tokens: ParsedToken[] = [];
-      const tokRegex = /([\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*|[^\p{L}\p{N}]+)/gu;
+      const tokRegex = /([\p{L}\p{N}\p{M}]+(?:[-'’][\p{L}\p{N}\p{M}]+)*|[^\p{L}\p{N}\p{M}]+)/gu;
       let tMatch: RegExpExecArray | null;
       while ((tMatch = tokRegex.exec(sTrimmed)) !== null) {
         const tokText = tMatch[0];
@@ -160,6 +172,9 @@ function parsePaperStructure(content: string): ParsedParagraph[] {
 }
 
 export const PaperEditor: React.FC<PaperEditorProps> = ({
+  words,
+  focus,
+  toggleFocus,
   title,
   onTitleChange,
   content,
@@ -171,6 +186,65 @@ export const PaperEditor: React.FC<PaperEditorProps> = ({
   onQuickShortcut,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  React.useLayoutEffect(() => {
+    if (!selection?.isSingleWord || window.innerWidth >= 960) return;
+    const frame = requestAnimationFrame(() => {
+      if (mode === 'polish') {
+        sheet.current?.querySelector('.selected-word')?.scrollIntoView({ block: 'nearest' });
+      } else if (mode === 'edit') {
+        const el = textareaRef.current;
+        if (
+          el &&
+          (el.selectionStart !== selection.start || el.selectionEnd !== selection.end) &&
+          document.activeElement !== el
+        ) {
+          el.setSelectionRange(selection.start, selection.end);
+          // Measure wrapped text up to the new selection without focusing the keyboard.
+          const mirror = document.createElement('div');
+          mirror.style.cssText =
+            'position:absolute;visibility:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;top:0';
+          const style = getComputedStyle(el);
+          mirror.style.font = style.font;
+          mirror.style.lineHeight = style.lineHeight;
+          mirror.style.width = el.clientWidth + 'px';
+          mirror.textContent = content.slice(0, selection.end);
+          document.body.appendChild(mirror);
+          const y = el.getBoundingClientRect().top + mirror.offsetHeight;
+          mirror.remove();
+          const container = sheet.current;
+          if (container) {
+            const rect = container.getBoundingClientRect();
+            if (y < rect.top + 40 || y > rect.bottom - 75)
+              container.scrollTop += y - rect.top - rect.height / 2;
+          }
+        }
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selection, mode]);
+  const [finding, find] = React.useState(false);
+  const [query, search] = React.useState('');
+  const [index, jump] = React.useState(0);
+  const [size, resize] = React.useState(() => {
+    try {
+      return Number(localStorage.getItem('folio_type')) || 18;
+    } catch {
+      return 18;
+    }
+  });
+  const hits = useMemo(() => {
+    if (!finding || !query) return [];
+    const literal = Array.from(query, (c) => '\\u{' + c.codePointAt(0)!.toString(16) + '}').join(
+      '',
+    );
+    return [...content.matchAll(new RegExp(literal, 'giu'))].map((match) => match.index!);
+  }, [query, content, finding]);
+  const current = hits.length ? index % hits.length : 0;
+  const highlight = useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    if (hits.length) highlight.current?.scrollIntoView({ block: 'center' });
+  }, [hits, current]);
   const titleRef = useRef<HTMLTextAreaElement>(null);
 
   React.useLayoutEffect(() => {
@@ -181,13 +255,18 @@ export const PaperEditor: React.FC<PaperEditorProps> = ({
       el.style.height = `${el.scrollHeight}px`;
     };
     adjust();
+    const observer = new ResizeObserver(adjust);
+    if (titleRef.current?.parentElement) observer.observe(titleRef.current.parentElement);
     window.addEventListener('resize', adjust);
-    return () => window.removeEventListener('resize', adjust);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', adjust);
+    };
   }, [title, mode]);
 
   const paragraphs = useMemo(
-    () => (mode === 'polish' ? parsePaperStructure(content) : []),
-    [content, mode]
+    () => (mode !== 'edit' ? parsePaperStructure(content) : []),
+    [content, mode],
   );
 
   const emitSelectionFromTextarea = (triggerAutoWord = false) => {
@@ -224,7 +303,7 @@ export const PaperEditor: React.FC<PaperEditorProps> = ({
         isSingleWord: single,
         isArabic: hasArabicChars(text),
       },
-      triggerAutoWord && single
+      triggerAutoWord && single,
     );
   };
 
@@ -257,7 +336,7 @@ export const PaperEditor: React.FC<PaperEditorProps> = ({
         isSingleWord: true,
         isArabic: hasArabicChars(tok.text),
       },
-      true
+      true,
     );
   };
 
@@ -271,146 +350,266 @@ export const PaperEditor: React.FC<PaperEditorProps> = ({
         isSingleWord: false,
         isArabic: hasArabicChars(sent.text),
       },
-      false
+      false,
     );
   };
 
   return (
-    <div className="sheet-column">
-      <div className="sheet-card">
-        {/* Sheet mode switcher & subtle hint */}
-        <div className="sheet-subbar">
-          <div className="mode-segmented" role="tablist" aria-label="Editor mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'edit'}
-              className={`mode-tab ${mode === 'edit' ? 'active' : ''}`}
-              onClick={() => onModeChange('edit')}
-            >
-              <PenLine size={14} />
-              <span>Write & Select</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'polish'}
-              className={`mode-tab ${mode === 'polish' ? 'active' : ''}`}
-              onClick={() => onModeChange('polish')}
-            >
-              <MousePointerClick size={14} />
-              <span>Tap to Polish</span>
-            </button>
-          </div>
-
-          <span className="sheet-hint">
-            {mode === 'edit'
-              ? 'Highlight a word for synonyms, or a sentence to rephrase, shift tense, or translate'
-              : 'Tap any word for instant synonyms, or tap the sentence chip to select a whole sentence'}
-          </span>
+    <>
+      {/* Sheet mode switcher & subtle hint */}
+      <div className="sheet-subbar">
+        <div className="mode-segmented" role="tablist" aria-label="Editor mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'edit'}
+            className={`mode-tab ${mode === 'edit' ? 'active' : ''}`}
+            onClick={() => {
+              find(false);
+              onModeChange('edit');
+            }}
+          >
+            <PenLine size={14} />
+            <span>Write</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'polish'}
+            className={`mode-tab ${mode === 'polish' ? 'active' : ''}`}
+            onClick={() => {
+              find(false);
+              onModeChange('polish');
+            }}
+          >
+            <MousePointerClick size={14} />
+            <span>Polish</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'read'}
+            className={mode === 'read' ? 'mode-tab active' : 'mode-tab'}
+            onClick={() => {
+              find(false);
+              onModeChange('read');
+            }}
+          >
+            Read
+          </button>
         </div>
 
-        {/* Editable Paper Title (auto-wrapping) */}
-        <textarea
-          ref={titleRef}
-          rows={1}
-          className="paper-title-input"
-          value={title}
-          onChange={(e) => onTitleChange(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.preventDefault();
-          }}
-          placeholder="Paper title..."
-          aria-label="Paper title"
-        />
-
-        {/* Body */}
-        {mode === 'edit' ? (
-          <textarea
-            ref={textareaRef}
-            className="paper-textarea"
-            value={content}
-            onChange={(e) => {
-              onContentChange(e.target.value);
-              if (selection) onSelectRange(null, false);
+        <div className="paper-tools">
+          <button
+            aria-label="Find in paper"
+            aria-pressed={finding}
+            onClick={() => {
+              find(!finding);
+              onSelectRange(null);
             }}
-            onSelect={() => emitSelectionFromTextarea(false)}
-            onDoubleClick={() => {
-              requestAnimationFrame(() => emitSelectionFromTextarea(true));
+          >
+            <Search size={17} />
+          </button>
+          <button
+            title="Text size"
+            aria-label="Cycle text size"
+            onClick={() => {
+              const next = size >= 22 ? 16 : size + 2;
+              resize(next);
+              try {
+                localStorage.setItem('folio_type', String(next));
+              } catch {}
             }}
-            onKeyDown={handleKeyDown}
-            placeholder="Paste your research paper here, or import a .docx / .txt file from the top bar..."
-            spellCheck
-            dir="auto"
-          />
-        ) : (
-          <div className="polish-view" dir="auto">
-            {paragraphs.length === 0 ? (
-              <p className="polish-empty">
-                Your manuscript is empty. Switch to Write & Select or import a .docx file to begin.
-              </p>
-            ) : (
-              paragraphs.map((para, pIdx) => (
-                <div
-                  key={pIdx}
-                  className={`polish-para ${para.isHeading ? 'is-heading' : ''}`}
-                >
-                  {para.sentences.map((sent, sIdx) => {
-                    const isSentenceSelected =
-                      selection &&
-                      selection.start === sent.start &&
-                      selection.end === sent.end;
-
-                    return (
-                      <span
-                        key={sIdx}
-                        className={`polish-sentence ${
-                          isSentenceSelected ? 'selected-sentence' : ''
-                        }`}
-                      >
-                        {!para.isHeading && (
-                          <button
-                            type="button"
-                            className={`sentence-pick-btn ${
-                              isSentenceSelected ? 'active' : ''
-                            }`}
-                            title="Select entire sentence"
-                            onClick={() => handleTapSentence(sent)}
-                          >
-                            <Sparkles size={11} />
-                          </button>
-                        )}
-                        {sent.tokens.map((tok, tIdx) => {
-                          if (!tok.isWord) {
-                            return <span key={tIdx}>{tok.text}</span>;
-                          }
-                          const isWordSelected =
-                            selection &&
-                            selection.start === tok.start &&
-                            selection.end === tok.end;
-
-                          return (
-                            <button
-                              key={tIdx}
-                              type="button"
-                              className={`polish-word ${
-                                isWordSelected ? 'selected-word' : ''
-                              }`}
-                              onClick={() => handleTapWord(tok)}
-                            >
-                              {tok.text}
-                            </button>
-                          );
-                        })}{' '}
-                      </span>
-                    );
-                  })}
-                </div>
-              ))
-            )}
-          </div>
-        )}
+          >
+            Aa
+          </button>
+          <button aria-label={focus ? 'Exit focus mode' : 'Focus mode'} onClick={toggleFocus}>
+            {focus ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+          </button>
+        </div>
       </div>
-    </div>
+      {finding && (
+        <div
+          className="finder"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') find(false);
+            if (e.key === 'Enter' && hits.length)
+              jump((current + (e.shiftKey ? -1 : 1) + hits.length) % hits.length);
+          }}
+        >
+          <input
+            type="search"
+            aria-label="Find in paper"
+            autoFocus
+            placeholder="Find in paper"
+            value={query}
+            onChange={(e) => {
+              search(e.target.value);
+              jump(0);
+            }}
+          />
+          <small aria-live="polite">
+            {hits.length ? current + 1 : 0}/{hits.length}
+          </small>
+          <button
+            disabled={!hits.length}
+            aria-label="Previous match"
+            onClick={() => jump((current + hits.length - 1) % hits.length)}
+          >
+            <ChevronUp />
+          </button>
+          <button
+            disabled={!hits.length}
+            aria-label="Next match"
+            onClick={() => jump((current + 1) % hits.length)}
+          >
+            <ChevronDown />
+          </button>
+          <button aria-label="Close find" onClick={() => find(false)}>
+            <X />
+          </button>
+        </div>
+      )}
+      <div
+        className="sheet-column"
+        ref={sheet}
+        style={{ '--text-size': size + 'px' } as React.CSSProperties}
+      >
+        <div className="sheet-card">
+          {/* Editable Paper Title (auto-wrapping) */}
+          <textarea
+            readOnly={mode === 'read'}
+            dir="auto"
+            ref={titleRef}
+            rows={1}
+            className="paper-title-input"
+            value={title}
+            onChange={(e) => onTitleChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault();
+            }}
+            placeholder="Paper title..."
+            aria-label="Paper title"
+          />
+
+          <div className="reading-stats">
+            {words.toLocaleString()} words
+            {words > 0 && <> · {Math.ceil(words / 200)} min read</>}
+          </div>
+          {/* Body */}
+          {finding ? (
+            <div className="paper-preview" dir="auto">
+              {hits.length ? (
+                <>
+                  {content.slice(0, hits[current])}
+                  <mark ref={highlight}>
+                    {content.slice(hits[current], hits[current] + query.length)}
+                  </mark>
+                  {content.slice(hits[current] + query.length)}
+                </>
+              ) : (
+                content
+              )}
+            </div>
+          ) : mode === 'read' ? (
+            <article className="paper-preview reader" aria-label="Reading view">
+              {paragraphs.length === 0
+                ? 'No text yet. Switch to Write to start.'
+                : paragraphs.map(({ isHeading, start, end }) =>
+                    isHeading ? (
+                      <h2 key={start} dir="auto">
+                        {content.slice(start, end)}
+                      </h2>
+                    ) : (
+                      <p dir="auto" key={start}>
+                        {content.slice(start, end)}
+                      </p>
+                    ),
+                  )}
+            </article>
+          ) : mode === 'edit' ? (
+            <textarea
+              aria-label="Paper body"
+              ref={textareaRef}
+              className="paper-textarea"
+              value={content}
+              onChange={(e) => {
+                onContentChange(e.target.value);
+                if (selection) onSelectRange(null, false);
+              }}
+              onSelect={() => emitSelectionFromTextarea(false)}
+              onDoubleClick={() => {
+                requestAnimationFrame(() => emitSelectionFromTextarea(true));
+              }}
+              onKeyDown={handleKeyDown}
+              placeholder="Start writing or paste your manuscript here…"
+              spellCheck
+              dir="auto"
+            />
+          ) : (
+            <div className="polish-view" dir="auto">
+              {paragraphs.length === 0 ? (
+                <p className="polish-empty">
+                  Your manuscript is empty. Switch to Write or import a .docx file to begin.
+                </p>
+              ) : (
+                paragraphs.map((para, pIdx) => (
+                  <div
+                    dir="auto"
+                    key={pIdx}
+                    className={`polish-para ${para.isHeading ? 'is-heading' : ''}`}
+                  >
+                    {para.sentences.map((sent, sIdx) => {
+                      const isSentenceSelected =
+                        selection && selection.start === sent.start && selection.end === sent.end;
+
+                      return (
+                        <span
+                          key={sIdx}
+                          className={`polish-sentence ${
+                            isSentenceSelected ? 'selected-sentence' : ''
+                          }`}
+                        >
+                          {!para.isHeading && (
+                            <button
+                              type="button"
+                              className={`sentence-pick-btn ${isSentenceSelected ? 'active' : ''}`}
+                              title="Select entire sentence"
+                              onClick={() => handleTapSentence(sent)}
+                            >
+                              <Sparkles size={11} />
+                            </button>
+                          )}
+                          {sent.tokens.map((tok, tIdx) => {
+                            if (!tok.isWord) {
+                              return <span key={tIdx}>{tok.text}</span>;
+                            }
+                            const isWordSelected =
+                              selection &&
+                              selection.start === tok.start &&
+                              selection.end === tok.end;
+
+                            return (
+                              <button
+                                key={tIdx}
+                                type="button"
+                                className={`polish-word ${isWordSelected ? 'selected-word' : ''}`}
+                                onClick={() => handleTapWord(tok)}
+                              >
+                                {tok.text}
+                              </button>
+                            );
+                          })}{' '}
+                        </span>
+                      );
+                    })}
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </>
   );
 };

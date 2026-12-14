@@ -90,7 +90,7 @@ export const DocsDrawer: React.FC<DocsDrawerProps> = ({
                   <button
                     type="button"
                     className="icon-btn subtle"
-                    title="Delete paper"
+                    title="Move to trash"
                     onClick={(e) => {
                       e.stopPropagation();
                       onDeleteDoc(doc.id);

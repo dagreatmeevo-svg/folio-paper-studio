@@ -1,38 +1,16 @@
 import React, { useState } from 'react';
-import {
-  BookOpen,
-  CheckCheck,
-  Clock,
-  Languages,
-  Send,
-  Sparkles,
-  Wand2,
-  X,
-} from 'lucide-react';
-import type {
-  ActionKind,
-  RephraseTone,
-  SelectionState,
-  TenseTarget,
-} from '../types';
+import { BookOpen, CheckCheck, Clock, Languages, Send, Sparkles, Wand2, X } from 'lucide-react';
+import type { ActionKind, RephraseTone, SelectionState, TenseTarget } from '../types';
 
 interface SelectionBarProps {
   selection: SelectionState | null;
   loading: boolean;
   onRunAction: (
     action: ActionKind,
-    opts?: { tone?: RephraseTone; tense?: TenseTarget; customPrompt?: string }
+    opts?: { tone?: RephraseTone; tense?: TenseTarget; customPrompt?: string },
   ) => void;
   onClearSelection: () => void;
 }
-
-const TONE_ITEMS: { id: RephraseTone; label: string }[] = [
-  { id: 'academic', label: 'Academic' },
-  { id: 'concise', label: 'Concise' },
-  { id: 'clear', label: 'Clearer' },
-  { id: 'formal', label: 'Formal' },
-  { id: 'expand', label: 'Expand' },
-];
 
 const TENSE_ITEMS: { id: TenseTarget; label: string }[] = [
   { id: 'past', label: 'Past' },
@@ -48,15 +26,13 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
   onRunAction,
   onClearSelection,
 }) => {
-  const [openMenu, setOpenMenu] = useState<'rephrase' | 'tense' | 'custom' | null>(null);
+  const [openMenu, setOpenMenu] = useState<'tense' | 'custom' | null>(null);
   const [customText, setCustomText] = useState('');
 
   if (!selection) return null;
 
   const snippet =
-    selection.text.length > 52
-      ? `${selection.text.slice(0, 52).trim()}...`
-      : selection.text;
+    selection.text.length > 52 ? `${selection.text.slice(0, 52).trim()}...` : selection.text;
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -70,9 +46,7 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
       <div className="selection-dock">
         <div className="selection-dock-top">
           <div className="selection-pill-meta">
-            <span className="selection-badge">
-              {selection.isSingleWord ? 'Word' : 'Selection'}
-            </span>
+            <span className="selection-badge">{selection.isSingleWord ? 'Word' : 'Selection'}</span>
             <span className="selection-snippet" dir="auto">
               "{snippet}"
             </span>
@@ -109,16 +83,12 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
 
           <button
             type="button"
-            className={`action-chip ${!selection.isSingleWord ? 'primary' : ''} ${
-              openMenu === 'rephrase' ? 'is-open' : ''
-            }`}
+            className={`action-chip ${!selection.isSingleWord ? 'primary' : ''} `}
             disabled={loading}
-            onClick={() =>
-              setOpenMenu(openMenu === 'rephrase' ? null : 'rephrase')
-            }
+            onClick={() => onRunAction('rephrase')}
           >
             <Sparkles size={14} />
-            <span>Rephrase</span>
+            <span>Revise together</span>
           </button>
 
           {!selection.isSingleWord && (
@@ -175,26 +145,6 @@ export const SelectionBar: React.FC<SelectionBarProps> = ({
         </div>
 
         {/* Sub-menus */}
-        {openMenu === 'rephrase' && (
-          <div className="selection-subrow">
-            <span className="subrow-label">Tone:</span>
-            {TONE_ITEMS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className="sub-chip"
-                disabled={loading}
-                onClick={() => {
-                  setOpenMenu(null);
-                  onRunAction('rephrase', { tone: t.id });
-                }}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        )}
-
         {openMenu === 'tense' && (
           <div className="selection-subrow">
             <span className="subrow-label">Convert to:</span>

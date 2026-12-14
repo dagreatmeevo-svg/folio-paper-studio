@@ -1,19 +1,7 @@
 import React, { useState } from 'react';
-import {
-  CheckCircle2,
-  ExternalLink,
-  Eye,
-  EyeOff,
-  KeyRound,
-  RefreshCw,
-  X,
-} from 'lucide-react';
+import { CheckCircle2, ExternalLink, Eye, EyeOff, KeyRound, RefreshCw, X } from 'lucide-react';
 import type { AIProvider, AppSettings } from '../types';
-import {
-  PROVIDER_PRESETS,
-  fetchAvailableModels,
-  type AvailableModel,
-} from '../lib/gemini';
+import { PROVIDER_PRESETS, fetchAvailableModels, type AvailableModel } from '../lib/gemini';
 
 interface SettingsModalProps {
   open: boolean;
@@ -49,6 +37,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   React.useEffect(() => {
     if (open) {
       setDraft(settings);
+      setShowKey(false);
       setLiveModels([]);
       setFetchMsg(null);
       setFetchErr(null);
@@ -66,12 +55,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setFetchErr(null);
     setDraft((prev) => ({
       ...prev,
+      apiKey: prev.provider === nextProvider ? prev.apiKey : '',
       provider: nextProvider,
       model: nextPreset.defaultModel,
       customBaseUrl:
-        nextProvider === 'custom'
-          ? prev.customBaseUrl || nextPreset.baseUrl
-          : prev.customBaseUrl,
+        nextProvider === 'custom' ? prev.customBaseUrl || nextPreset.baseUrl : prev.customBaseUrl,
     }));
   };
 
@@ -80,18 +68,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setFetchMsg(null);
     setFetchErr(null);
     try {
-      const models = await fetchAvailableModels(
-        draft.provider,
-        draft.apiKey,
-        draft.customBaseUrl
-      );
+      const models = await fetchAvailableModels(draft.provider, draft.apiKey, draft.customBaseUrl);
       setLiveModels(models);
       if (models.length > 0) {
         setFetchMsg(`Connected — found ${models.length} models on ${preset.name}.`);
         const hasCurrent = models.some((m) => m.id === draft.model);
         if (!hasCurrent) {
-          const preferred =
-            models.find((m) => /flash|70b|free/i.test(m.id)) || models[0];
+          const preferred = models.find((m) => /flash|70b|free/i.test(m.id)) || models[0];
           setDraft((prev) => ({ ...prev, model: preferred.id }));
         }
       } else {
@@ -131,12 +114,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <KeyRound size={18} />
             <h2>AI Provider & Writing Settings</h2>
           </div>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={onClose}
-            aria-label="Close settings"
-          >
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close settings">
             <X size={17} />
           </button>
         </div>
@@ -165,9 +143,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 id="custom-base-url"
                 type="text"
                 value={draft.customBaseUrl}
-                onChange={(e) =>
-                  setDraft({ ...draft, customBaseUrl: e.target.value })
-                }
+                onChange={(e) => setDraft({ ...draft, customBaseUrl: e.target.value })}
                 placeholder="https://api.cerebras.ai/v1 or http://localhost:11434/v1"
               />
             </div>
@@ -195,15 +171,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </button>
             </div>
             <p className="field-help">
-              Stored locally in your browser only — sent directly to {preset.name}.
+              Sent directly to {preset.name}. Keys are kept for this browser tab or protected by
+              Android Keystore on Android.
             </p>
             <div className="key-guide-box">
-              <a
-                href={preset.keyUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="guide-link"
-              >
+              <a href={preset.keyUrl} target="_blank" rel="noreferrer" className="guide-link">
                 <span>{preset.keyHint}</span>
                 <ExternalLink size={13} />
               </a>
@@ -228,11 +200,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
             <select
               id="provider-model"
-              value={
-                modelChoices.some((m) => m.id === draft.model)
-                  ? draft.model
-                  : '__custom__'
-              }
+              value={modelChoices.some((m) => m.id === draft.model) ? draft.model : '__custom__'}
               onChange={(e) => {
                 if (e.target.value !== '__custom__') {
                   setDraft({ ...draft, model: e.target.value });
@@ -281,7 +249,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               ))}
             </select>
             <p className="field-help">
-              Tailors vocabulary, academic register, and Arabic technical terminology to your domain.
+              Tailors vocabulary, academic register, and Arabic technical terminology to your
+              domain.
             </p>
           </div>
 
@@ -290,13 +259,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <input
               type="checkbox"
               checked={draft.autoSynonymsOnWord}
-              onChange={(e) =>
-                setDraft({ ...draft, autoSynonymsOnWord: e.target.checked })
-              }
+              onChange={(e) => setDraft({ ...draft, autoSynonymsOnWord: e.target.checked })}
             />
-            <span>
-              Auto-fetch synonyms when double-clicking or tapping a word in Tap to Polish mode
-            </span>
+            <span>Auto-fetch synonyms when double-clicking or tapping a word in Polish mode</span>
           </label>
 
           <div className="modal-foot">

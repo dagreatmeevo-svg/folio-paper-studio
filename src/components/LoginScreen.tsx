@@ -1,3 +1,5 @@
+import {ReviewExchange} from './PaperTools';
+import { Observatory } from './Observatory';
 import React, { useState } from 'react';
 import { AlertCircle, Eye, EyeOff, Lock, Mail, ShieldCheck } from 'lucide-react';
 import { authenticateAndUnlock, type UnlockedVault } from '../lib/auth';
@@ -7,6 +9,7 @@ interface LoginScreenProps {
 }
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => {
+  const [review,setReview]=useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -29,19 +32,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
   };
 
   return (
-    <div className="login-shell">
+    <div className="login-shell">{review&&<div className="modal-backdrop"><div className="modal-card"><ReviewExchange close={()=>setReview(false)}/></div></div>}
+      <div className="login-art">
+        <Observatory />
+      </div>
       <div className="login-card">
-        <div className="login-brand">
-          <span className="brand-mark login-mark">F</span>
-          <div>
-            <h1>Folio</h1>
-            <p>Research Paper Rephrasing Studio</p>
-          </div>
+        <div className="wordmark">
+          <img src="./icon.svg" alt="" />
+          Folio
         </div>
-
-        <p className="login-intro">
-          Sign in to unlock your private workspace, project memory, reference library, and AI studio settings.
-        </p>
+        <div className="login-heading">
+          <h1>Welcome back</h1>
+          <p>Sign in to your research workspace.</p>
+        </div>
 
         {error && (
           <div className="error-callout" role="alert">
@@ -52,7 +55,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
 
         <form onSubmit={handleSubmit} className="login-form">
           <div className="field-group">
-            <label htmlFor="login-email">Email Address</label>
+            <label htmlFor="login-email">Email address</label>
             <div className="login-input-wrap">
               <Mail size={15} className="login-input-icon" />
               <input
@@ -63,7 +66,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
                 placeholder="Enter your email"
                 autoComplete="email"
                 required
-                autoFocus
               />
             </div>
           </div>
@@ -101,11 +103,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
             <span>Keep me signed in on this device</span>
           </label>
 
-          <button
-            type="submit"
-            className="apply-btn login-submit-btn"
-            disabled={loading}
-          >
+          <button type="submit" className="apply-btn login-submit-btn" disabled={loading}>
             {loading ? (
               <>
                 <span className="spinner spinner-light" />
@@ -113,15 +111,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ onAuthenticated }) => 
               </>
             ) : (
               <>
-                <ShieldCheck size={16} />
-                <span>Sign In</span>
+                <span>Sign in</span>
               </>
             )}
           </button>
         </form>
 
+        <button className="text-action-btn" onClick={()=>setReview(true)}>Review a shared paper</button>
         <p className="login-footnote">
-          Protected with client-side AES-256-GCM encryption. Your research manuscript and API key are decrypted only after sign-in.
+          <ShieldCheck size={16} /> Your vault unlocks on this device.
         </p>
       </div>
     </div>
